@@ -534,13 +534,36 @@ struct StatusBar: View {
 struct TokenForm: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var slack = Box("")
+    @StateObject private var provider = Box(TranslationProvider.gemini)
+    @StateObject private var gemini = Box("")
     @StateObject private var claude = Box("")
+
+    private var keyMissing: Bool {
+        (provider.value == .gemini ? gemini.value : claude.value)
+            .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
         Form {
             Section {
                 SecureField("Slack user token (xoxp-…)", text: $slack.value)
-                SecureField("Claude API key (sk-ant-…)", text: $claude.value)
+            }
+            Section {
+                Picker("Translate with", selection: $provider.value) {
+                    ForEach(TranslationProvider.allCases) { Text($0.label).tag($0) }
+                }
+                if provider.value == .gemini {
+                    SecureField("Gemini API key", text: $gemini.value)
+                    HStack(spacing: 4) {
+                        Text("Free key:")
+                        Link("aistudio.google.com/apikey", destination: URL(string: "https://aistudio.google.com/apikey")!)
+                    }
+                    .font(.caption)
+                    Text("On Gemini's free tier, Google may use the messages you translate to improve its products, and daily limits apply.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    SecureField("Claude API key (sk-ant-…)", text: $claude.value)
+                }
             } footer: {
                 Text("Saved only on this Mac, in ~/Library/Application Support/EnglishSlack.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -550,16 +573,20 @@ struct TokenForm: View {
                 Button("Save and connect") {
                     var c = model.config
                     c.slackToken = slack.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    c.provider = provider.value
+                    c.geminiKey = gemini.value.trimmingCharacters(in: .whitespacesAndNewlines)
                     c.claudeKey = claude.value.trimmingCharacters(in: .whitespacesAndNewlines)
                     model.save(c)
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!slack.value.hasPrefix("xoxp-") || claude.value.isEmpty)
+                .disabled(!slack.value.hasPrefix("xoxp-") || keyMissing)
             }
         }
         .formStyle(.grouped)
         .onAppear {
             slack.value = model.config.slackToken
+            provider.value = model.config.provider
+            gemini.value = model.config.geminiKey
             claude.value = model.config.claudeKey
         }
     }

@@ -6,7 +6,7 @@
 
 <p align="center">
   A native macOS app for reading and writing Slack in English.<br>
-  Japanese messages are translated automatically with Claude. You can reply, react, send files and get notifications without opening the Slack app.
+  Japanese messages are translated automatically with Google Gemini (free) or Anthropic Claude. You can reply, react, send files and get notifications without opening the Slack app.
 </p>
 
 ---
@@ -28,7 +28,9 @@ The app talks directly to Slack's servers with your own account, so the Slack ap
 - macOS 14 (Sonoma) or later, on Apple silicon or Intel
 - Apple's Command Line Tools (free; the steps below install them)
 - A Slack workspace where you can install apps (on some workspaces an admin must approve new apps)
-- A [Claude API key](https://console.anthropic.com) with credits. Translation is cheap: a typical message costs a fraction of a cent.
+- A translation key, either:
+  - a **free** [Gemini API key](https://aistudio.google.com/apikey) from Google AI Studio (no card needed; daily limits apply), or
+  - a [Claude API key](https://console.anthropic.com) with credits (paid, a fraction of a cent per message, no daily limit).
 
 ## Installation
 
@@ -62,15 +64,26 @@ English Slack uses a small private Slack app that lets it act as *you*. You crea
    *(If you see **Request to Install**, your workspace admin needs to approve it first.)*
 4. Copy the **User OAuth Token**. It starts with `xoxp-`.
 
-### 3. Get a Claude API key
+### 3. Get a translation key
+
+**Option A: Google Gemini (free)**
+
+1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and sign in with a Google account.
+2. Click **Create API key** and copy it.
+
+The free tier has daily request limits. If you hit them, translation pauses and resumes on its own. On the free tier, Google may use the text you send to improve its products.
+
+**Option B: Anthropic Claude (paid)**
 
 1. Sign in at [console.anthropic.com](https://console.anthropic.com).
 2. Go to **Settings → Billing** and add some credits. $5 lasts a long time for normal use.
 3. Go to **API Keys → Create Key** and copy the key. It starts with `sk-ant-`.
 
-### 4. Paste both into English Slack
+### 4. Paste them into English Slack
 
-Open English Slack, paste the Slack token and the Claude key, and click **Save and connect**. Your channels and DMs will appear.
+Open English Slack, paste the Slack token, choose **Translate with** Gemini or Claude, paste that key, and click **Save and connect**. Your channels and DMs will appear.
+
+You can switch between Gemini and Claude at any time in **English Slack → Settings…** (⌘,).
 
 When macOS asks whether English Slack may send notifications, click **Allow**.
 
@@ -90,8 +103,9 @@ When macOS asks whether English Slack may send notifications, click **Allow**.
 
 ## Privacy and security
 
-- Your Slack token and Claude key are stored **only on your Mac**, in `~/Library/Application Support/EnglishSlack/config.json`, which only your user account can read.
-- Messages that contain Japanese are sent to **Anthropic's Claude API** to be translated. Messages without Japanese are never sent. See [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
+- Your Slack token and translation keys are stored **only on your Mac**, in `~/Library/Application Support/EnglishSlack/config.json`, which only your user account can read.
+- Messages that contain Japanese are sent to the service you chose to be translated: **Google Gemini** or **Anthropic Claude**. Messages without Japanese are never sent.
+- On **Gemini's free tier**, Google may use what you send to improve its products. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms). Anthropic doesn't use API data for training by default; see [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
 - The app only does what you click. It never posts, reacts or uploads on its own.
 - Follow your workspace's rules about third-party apps and sending messages to outside services.
 
@@ -109,6 +123,8 @@ When macOS asks whether English Slack may send notifications, click **Allow**.
 
 - **"Slack error … invalid_auth"**: the token is wrong or was revoked. Copy the `xoxp-` token again from **OAuth & Permissions** and paste it in **Settings** (⌘,).
 - **"… needs the X permission"**: open your Slack app at [api.slack.com/apps](https://api.slack.com/apps), go to **OAuth & Permissions → User Token Scopes**, add the permission, and click **reinstall your app**.
+- **"Gemini free limit reached"**: you've used the free tier's quota for now. Translation resumes automatically; daily limits reset each day. To avoid limits, switch to Claude in Settings.
+- **"Gemini: the API key isn't valid"**: create a new key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and paste it in Settings (⌘,).
 - **"Claude: Your credit balance is too low"**: add credits under **Settings → Billing** in the Claude Console. Make sure the key belongs to the same organization as the credits.
 - **No notifications**: go to **System Settings → Notifications → English Slack** and allow notifications. Notifications only arrive while English Slack is running (its window can be closed).
 - **The icon doesn't appear**: remove English Slack from the Dock and open it again from `~/Applications`.
@@ -136,7 +152,7 @@ git pull
 ## Project layout
 
 ```
-Sources/        SwiftUI app (Slack client, Claude translation, notifications, files)
+Sources/        SwiftUI app (Slack client, Gemini/Claude translation, notifications, files)
 Icon/           App icon and the script that draws it
 build.sh        Builds the app and installs it in ~/Applications
 slack-manifest.json   Slack app configuration

@@ -30,7 +30,7 @@ final class AppModel: ObservableObject {
     var startedAt = Date().timeIntervalSince1970
     var markReadWarned = false
 
-    var isConfigured: Bool { !config.slackToken.isEmpty && !config.claudeKey.isEmpty }
+    var isConfigured: Bool { !config.slackToken.isEmpty && !config.activeKey.isEmpty }
 
     func save(_ newConfig: AppConfig) {
         config = newConfig
@@ -43,7 +43,7 @@ final class AppModel: ObservableObject {
         guard isConfigured else { return }
         let api = SlackAPI(token: config.slackToken)
         slack = api
-        translator = Translator(key: config.claudeKey, model: config.model)
+        translator = Translator(provider: config.provider, key: config.activeKey, model: config.activeModel)
         fileStore = FileStore(token: config.slackToken)
         loading = true
         defer { loading = false }

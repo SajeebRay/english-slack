@@ -16,14 +16,17 @@ struct TranslationError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Translates batches of messages to English with Claude, caching results on disk
-/// so each message is only ever translated (and billed) once.
+/// Translates batches of messages to English with Gemini or Claude, caching results
+/// on disk so each message is only ever translated (and counted) once.
 actor Translator {
+    private let provider: TranslationProvider
     private let key: String
     private let model: String
     private var cache: [String: String]
+    private var pausedUntil = Date.distantPast   // after hitting Gemini's free limit
 
-    init(key: String, model: String) {
+    init(provider: TranslationProvider, key: String, model: String) {
+        self.provider = provider
         self.key = key
         self.model = model
         if let data = try? Data(contentsOf: ConfigStore.cacheURL),
@@ -46,7 +49,8 @@ actor Translator {
     /// items: (cacheKey, text to translate). Returns cacheKey -> English.
     func translate(_ items: [(key: String, text: String)]) async throws -> [String: String] {
         var result: [String: String] = [:]
-        let chunkSize = 15
+        // Bigger batches for Gemini: the free tier limits requests per minute and per day.
+        let chunkSize = provider == .gemini ? 40 : 15
         for start in stride(from: 0, to: items.count, by: chunkSize) {
             let chunk = Array(items[start..<min(start + chunkSize, items.count)])
             let english = try await request(chunk.map(\.text))
@@ -93,7 +97,7 @@ actor Translator {
     private func request(_ texts: [String]) async throws -> [String: String] {
         let input = texts.enumerated().map { ["id": String($0.offset), "text": $0.element] }
         let inputJSON = String(data: try JSONSerialization.data(withJSONObject: input), encoding: .utf8)!
-        let parsed = try await callClaude(system: Self.system, content: inputJSON, schema: Self.schema)
+        let parsed = try await callModel(system: Self.system, content: inputJSON, schema: Self.schema)
         var out: [String: String] = [:]
         for t in parsed["translations"] as? [[String: Any]] ?? [] {
             if let id = t["id"] as? String, let e = t["english"] as? String { out[id] = e }
@@ -118,11 +122,66 @@ actor Translator {
 
     /// English (or any language) -> Japanese, for replies. Not cached.
     func toJapanese(_ text: String) async throws -> String {
-        let parsed = try await callClaude(system: Self.toJapaneseSystem, content: text, schema: Self.japaneseSchema)
+        let parsed = try await callModel(system: Self.toJapaneseSystem, content: text, schema: Self.japaneseSchema)
         guard let ja = parsed["japanese"] as? String else {
             throw TranslationError(message: "Claude returned no Japanese text.")
         }
         return ja
+    }
+
+    private func callModel(system: String, content: String, schema: [String: Any]) async throws -> [String: Any] {
+        provider == .gemini
+            ? try await callGemini(system: system, content: content, schema: schema)
+            : try await callClaude(system: system, content: content, schema: schema)
+    }
+
+    /// Google Gemini (Interactions API). Works with a free AI Studio key.
+    private func callGemini(system: String, content: String, schema: [String: Any]) async throws -> [String: Any] {
+        if Date() < pausedUntil {
+            throw TranslationError(message: "Gemini free limit reached. Waiting a minute before trying again…")
+        }
+        let body: [String: Any] = [
+            "model": model,
+            "system_instruction": system,
+            "input": content,
+            "response_format": ["type": "text", "mime_type": "application/json", "schema": schema],
+        ]
+        var req = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/interactions")!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 180
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        req.setValue("2026-05-20", forHTTPHeaderField: "Api-Revision")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            let msg = ((json["error"] as? [String: Any])?["message"] as? String) ?? "HTTP \(status)"
+            if status == 429 {
+                pausedUntil = Date().addingTimeInterval(60)   // don't burn more of the quota
+                throw TranslationError(message: "Gemini free limit reached for now. Translation resumes automatically when the limit resets. (\(msg))")
+            }
+            if status == 400 || status == 403, msg.lowercased().contains("api key") {
+                throw TranslationError(message: "Gemini: the API key isn't valid. Paste it again in Settings (⌘,).")
+            }
+            throw TranslationError(message: "Gemini: \(msg)")
+        }
+        // The answer text is in "output_text"; fall back to searching the output steps.
+        var candidates: [String] = []
+        if let t = json["output_text"] as? String { candidates.append(t) }
+        func collect(_ any: Any) {
+            if let d = any as? [String: Any] {
+                if let t = d["text"] as? String { candidates.append(t) }
+                d.values.forEach(collect)
+            } else if let a = any as? [Any] { a.forEach(collect) }
+        }
+        collect(json)
+        for t in candidates.reversed() {
+            if let parsed = try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] { return parsed }
+        }
+        throw TranslationError(message: "Gemini returned an unexpected answer.")
     }
 
     private func callClaude(system: String, content: String, schema: [String: Any]) async throws -> [String: Any] {
