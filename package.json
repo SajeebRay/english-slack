@@ -1,0 +1,47 @@
+{
+  "name": "english-slack",
+  "productName": "English Slack",
+  "version": "1.0.0",
+  "description": "Read and write Slack in English: Japanese messages are translated automatically.",
+  "main": "src/main.js",
+  "author": "Sajeeb Kumar Ray",
+  "license": "MIT",
+  "homepage": "https://github.com/SajeebRay/english-slack/tree/windows",
+  "scripts": {
+    "start": "node node_modules/electron/install.js && electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "io.github.sajeebray.englishslack",
+    "productName": "English Slack",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "English Slack",
+      "artifactName": "English-Slack-Setup-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

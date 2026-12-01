@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <title>English Slack</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="hidden">
+    <aside id="sidebar">
+      <div id="team"><span id="team-name">English Slack</span>
+        <button id="settings-btn" class="icon" title="Settings">⚙</button></div>
+      <nav id="conversations"></nav>
+    </aside>
+
+    <main id="main">
+      <header id="header">
+        <h1 id="conv-title"></h1>
+        <label class="toggle" title="Show the original Japanese under each translation">
+          <input type="checkbox" id="show-japanese"> Show Japanese</label>
+        <button id="refresh-btn" class="icon" title="Refresh">⟳</button>
+        <button id="slack-btn" title="Open this conversation in the Slack app">Open in Slack</button>
+      </header>
+      <section id="messages" tabindex="0"></section>
+      <div id="composer-host"></div>
+    </main>
+
+    <aside id="thread" class="hidden">
+      <header><h2>Thread</h2><button id="thread-close" class="icon" title="Close">✕</button></header>
+      <section id="thread-messages"></section>
+      <div id="thread-composer-host"></div>
+    </aside>
+  </div>
+
+  <footer id="statusbar"><span id="status"></span><span id="error"></span></footer>
+
+  <div id="settings" class="modal hidden">
+    <form id="settings-form" class="card">
+      <h2 id="settings-title">Settings</h2>
+      <p id="settings-intro" class="muted hidden">Read your Slack messages in English. Japanese messages are
+        translated automatically, and you can reply and react right here.
+        <a href="#" id="setup-link">How do I get these? Open the setup guide →</a></p>
+
+      <label>Slack user token
+        <input type="password" id="slack-token" autocomplete="off" placeholder="xoxp-…"></label>
+
+      <label>Translate with
+        <select id="provider">
+          <option value="gemini">Google Gemini (free tier)</option>
+          <option value="claude">Anthropic Claude (paid)</option>
+        </select></label>
+
+      <div id="gemini-fields">
+        <label>Gemini API key
+          <input type="password" id="gemini-key" autocomplete="off"></label>
+        <p class="muted small">Free key: <a href="#" id="gemini-link">aistudio.google.com/apikey</a>.
+          On Gemini's free tier, Google may use the messages you translate to improve its products, and daily limits apply.</p>
+      </div>
+      <div id="claude-fields" class="hidden">
+        <label>Claude API key
+          <input type="password" id="claude-key" autocomplete="off" placeholder="sk-ant-…"></label>
+      </div>
+
+      <label>Notify me about
+        <select id="notify-mode">
+          <option value="mentions">Direct messages and mentions</option>
+          <option value="all">All new messages</option>
+          <option value="off">Off</option>
+        </select></label>
+
+      <p class="muted small">Saved only on this PC, encrypted with your Windows account.</p>
+      <p id="settings-error" class="error"></p>
+      <div class="row end">
+        <button type="button" id="settings-cancel">Cancel</button>
+        <button type="submit" id="settings-save" class="primary">Save and connect</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="emoji-picker" class="hidden"></div>
+
+  <template id="composer-template">
+    <div class="composer">
+      <div class="attachments"></div>
+      <textarea rows="3" placeholder="Write a message… (Ctrl+Enter to send)"></textarea>
+      <div class="preview hidden">
+        <div class="muted small">Japanese to send (you can edit it):</div>
+        <textarea rows="3" class="ja"></textarea>
+      </div>
+      <div class="row">
+        <button class="icon attach" title="Attach files">📎</button>
+        <label class="toggle"><input type="checkbox" class="to-ja"> Send in Japanese</label>
+        <span class="spacer"></span>
+        <button class="translate hidden">Translate</button>
+        <button class="send primary">Send</button>
+      </div>
+    </div>
+  </template>
+
+  <script src="emoji.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

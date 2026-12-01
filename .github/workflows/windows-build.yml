@@ -1,0 +1,45 @@
+# Builds the Windows installer. Runs on every push to the windows branch (the installer is
+# kept as a downloadable build artifact) and publishes a GitHub Release for tags like windows-v1.0.0.
+name: Build Windows installer
+
+on:
+  push:
+    branches: [windows]
+    tags: ['windows-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installer
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Keep the installer as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: English-Slack-Setup
+          path: dist/*.exe
+
+      - name: Publish a release (tags only)
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: English Slack for Windows ${{ github.ref_name }}
+          files: dist/*.exe
+          body: |
+            Download **English-Slack-Setup-*.exe** below, run it, and follow the setup guide:
+            https://github.com/SajeebRay/english-slack/tree/windows#setup
