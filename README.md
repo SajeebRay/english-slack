@@ -9,6 +9,10 @@
   Japanese messages are translated automatically with Google Gemini (free) or Anthropic Claude. You can reply, react, send files and get notifications without opening the Slack app.
 </p>
 
+<p align="center">
+  <b>macOS</b> (this page) · <a href="https://github.com/SajeebRay/english-slack/tree/windows"><b>Windows version →</b></a>
+</p>
+
 ---
 
 ## Features
